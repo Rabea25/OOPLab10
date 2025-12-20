@@ -30,6 +30,32 @@ public class Solver {
         throw new InvalidGameException();
     }
 
+
+    public String verifyGame(int[][] board) {
+        StringBuilder sb = new StringBuilder();
+        for (int r = 0; r < 9; r++) {
+            if (!RowIsValid(board, r)) {
+                sb.append("Row ").append(r + 1).append("invalid.\n");
+            }
+        }
+        for (int c = 0; c < 9; c++) {
+            if (!ColumnIsValid(board, c)) {
+                sb.append("Column ").append(c + 1).append("invalid.\n");
+            }
+        }
+        for (int b = 0; b < 9; b++) {
+            if (!BoxIsValid(board, b)) {
+                sb.append("Box ").append(b + 1).append("invalid.\n");
+            }
+        }
+
+        if (sb.isEmpty()) {
+            return "The game is valid";
+        }
+        return sb.toString().trim();
+    }
+
+
     private List<Cell> findEmptyCells(int[][] board) {
         List<Cell> cells = new ArrayList<>();
         for (int r = 0; r < SIZE; r++) {
@@ -135,5 +161,40 @@ public class Solver {
                 }
                 current[i] = 1;
             }hasNext = false;
-        }}}
+        }}
 
+private boolean RowIsValid(int[][] b, int r) {
+    boolean[] seen = new boolean[10];
+    for (int c = 0; c < 9; c++) {
+        int val = b[r][c];
+        if (val != 0) {
+            if (seen[val]) return false;
+            seen[val] = true;
+        }}return true;}
+
+private boolean ColumnIsValid(int[][] b, int c) {
+    boolean[] seen = new boolean[10];
+    for (int r = 0; r < 9; r++) {
+        int val = b[r][c];
+        if (val != 0) {
+            if (seen[val]) return false;
+            seen[val] = true;
+        }}return true;}
+
+
+private boolean BoxIsValid(int[][] b, int box) {
+    boolean[] seen = new boolean[10];
+    int SR = (box / 3) * 3;
+    int SC = (box % 3) * 3;
+    for (int r = 0; r < 3; r++) {
+        for (int c = 0; c < 3; c++) {
+            int val = b[SR + r][SC + c];
+            if (val != 0) {
+                if (seen[val]) return false;
+                seen[val] = true;
+            }}}return true;}
+
+
+
+
+}
