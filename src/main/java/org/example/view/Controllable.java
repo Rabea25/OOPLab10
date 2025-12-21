@@ -6,16 +6,15 @@ import org.example.model.UserAction;
 
 import java.io.IOException;
 
-public interface Controllable {
-    Catalog getCatalog();
-
+public interface Controllable
+{
+    boolean[] getCatalog();
     int[][] getGame(char level) throws NotFoundException;
-
-    void driveGames(int[][] source) throws SolutionInvalidException;
-
+    void driveGames(String sourcePath) throws SolutionInvalidException;
+    // A boolean array which says if a specifc cell is correct or invalid
     boolean[][] verifyGame(int[][] game);
-
-    int[][] solveGame(int[][] game) throws InvalidGameException;
-
+    // contains the cell x, y and solution for each missing cell
+    int[][] solveGame(int[][] game) throws InvalidGame;
+    // Logs the user action
     void logUserAction(UserAction userAction) throws IOException;
 }

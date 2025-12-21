@@ -3,10 +3,9 @@ package org.example.view;
 import javax.swing.*;
 import javax.swing.border.MatteBorder;
 import java.awt.*;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import java.awt.event.*;
+import java.util.HashSet;
+import java.util.Set;
 
 public class GamePanel extends JPanel {
 
@@ -19,10 +18,12 @@ public class GamePanel extends JPanel {
     private JButton undoButton;
     private JButton btn1, btn2, btn3, btn4, btn5, btn6, btn7, btn8, btn9;
     private JButton clearButton;
+    private JButton backButton;
 
     private final JTextField[][] cells = new JTextField[9][9];
     private final boolean[][] isFixed = new boolean[9][9];
-    private final int[][] previousValues = new int[9][9];
+
+    private final Set<String> editableCells = new HashSet<>();
 
     private JTextField currentSelectedCell = null;
     private int currentRow = -1;
@@ -32,22 +33,31 @@ public class GamePanel extends JPanel {
     private ButtonActionListener actionListener;
 
     public interface CellChangeListener {
-        void onCellChanged(int row, int col, int oldVal, int newVal);
+        void onCellChanged(int row, int col, int newVal, int oldVal);
     }
 
     public interface ButtonActionListener {
         void onVerify();
         void onSolve();
         void onUndo();
+        void onBack();
     }
 
     public GamePanel(int[][] initialBoard) {
+        this(initialBoard, null);
+    }
+
+    public GamePanel(int[][] initialBoard, Set<String> previouslyEditedCells) {
+
+        if(previouslyEditedCells!=null) editableCells.addAll(previouslyEditedCells);
+
         setLayout(new BorderLayout());
         add(mainPanel, BorderLayout.CENTER);
 
         createGrid(initialBoard);
         wireUpButtons();
         wireUpNumberPad();
+        checkSolveButton();
     }
 
     private void createGrid(int[][] initialBoard) {
@@ -56,27 +66,28 @@ public class GamePanel extends JPanel {
         for (int row = 0; row < 9; row++) {
             for (int col = 0; col < 9; col++) {
                 int value = initialBoard[row][col];
-                JTextField cell = makeCell(row, col, value);
 
-                if (value != 0) {
+                if (value != 0 && !editableCells.contains((row + "," + col))) {
                     isFixed[row][col] = true;
                 } else {
                     isFixed[row][col] = false;
                 }
 
+                JTextField cell = makeCell(row, col, value, isFixed[row][col]);
                 cells[row][col] = cell;
                 gridPanel.add(cell);
             }
         }
     }
 
-    private JTextField makeCell(int row, int col, int value) {
+    private JTextField makeCell(int row, int col, int value, boolean fixed) {
         JTextField cell = new JTextField();
         cell.setHorizontalAlignment(JTextField.CENTER);
         cell.setFont(new Font("Times New Roman", Font.BOLD, 24));
 
-        if (value != 0) {
-            cell.setText(String.valueOf(value));
+        if(value != 0) cell.setText(String.valueOf(value));
+
+        if (fixed) {
             cell.setEditable(false);
             cell.setBackground(new Color(220, 220, 220));
             cell.setForeground(Color.BLACK);
@@ -86,34 +97,25 @@ public class GamePanel extends JPanel {
             cell.setBackground(Color.WHITE);
             cell.setForeground(Color.BLUE);
             cell.setFocusable(true);
-
             addCellListeners(cell, row, col);
         }
 
-        cell.setBorder(makeBorder(row, col));
+        cell.setBorder(makeBorder(row, col, false));
         return cell;
     }
+
+
 
     private void addCellListeners(JTextField cell, int row, int col) {
         cell.addFocusListener(new FocusAdapter() {
             @Override
             public void focusGained(FocusEvent e) {
-                currentSelectedCell = cell;
-                currentRow = row;
-                currentCol = col;
-                previousValues[row][col] = readCellValue(row, col);
-
-                cell.setBorder(makeSelectedBorder(row, col));
-
-                Color bg = cell.getBackground();
-                if (bg.getRed() > 200 && bg.getGreen() < 200) {
-                    cell.setBackground(Color.WHITE);
-                }
+                selectCell(row, col);
             }
 
             @Override
             public void focusLost(FocusEvent e) {
-                cell.setBorder(makeBorder(row, col));
+                cell.setBorder(makeBorder(row, col, false));
             }
         });
 
@@ -123,38 +125,68 @@ public class GamePanel extends JPanel {
                 cell.requestFocusInWindow();
             }
         });
+
+        cell.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyTyped(KeyEvent e) {
+
+                char c = e.getKeyChar();
+                if(c >= '1' && c <= '9'){
+                    updateCell(row, col, Character.getNumericValue(c), false);
+                }
+                else if(c == '\b') {
+                    updateCell(row, col, 0, false);
+                }
+                e.consume();
+            }
+        });
     }
 
-    private MatteBorder makeBorder(int row, int col) {
-        int top = 1;
-        int left = 1;
-        int bottom = 1;
-        int right = 1;
+    private void selectCell(int row, int col) {
+        if(currentSelectedCell != null){
+            currentSelectedCell.setBorder(makeBorder(currentRow, currentCol, false));
+        }
 
-        if (row % 3 == 2) {
-            bottom = 3;
+        currentSelectedCell = cells[row][col];
+        currentRow = row;
+        currentCol = col;
+
+        currentSelectedCell.setBorder(makeBorder(row, col, true));
+
+        JTextField cell = cells[row][col];
+        cell.requestFocusInWindow();
+    }
+
+    private void updateCell(int row, int col, int val, boolean isUndo){
+        if(isFixed[row][col]) return;
+
+        int oldVal = readCellValue(row, col);
+        if(oldVal == val) return;
+
+        cells[row][col].setText(val == 0 ? "" : String.valueOf(val));
+        cells[row][col].setBackground(Color.WHITE);
+
+        if(val != 0){
+            editableCells.add(row + "," + col);
         }
-        if (col % 3 == 2) {
-            right = 3;
+
+        checkSolveButton();
+
+        if(changeListener != null && !isUndo){
+            changeListener.onCellChanged(row, col, val, oldVal);
         }
+    }
+
+    private MatteBorder makeBorder(int row, int col, boolean selected) {
+        int tmp = selected ? 1 : 0;
+
+
+        int top = (row % 3 == 0 && row != 0) ? 3+tmp : 1+tmp;
+        int left = (col % 3 == 0 && col != 0) ? 3+tmp : 1+tmp;
+        int bottom = (row == 8) ? 3+tmp : 1+tmp;
+        int right = (col == 8) ? 3+tmp : 1+tmp;
 
         return new MatteBorder(top, left, bottom, right, Color.BLACK);
-    }
-
-    private MatteBorder makeSelectedBorder(int row, int col) {
-        int top = 2;
-        int left = 2;
-        int bottom = 2;
-        int right = 2;
-
-        if (row % 3 == 2) {
-            bottom = 4;
-        }
-        if (col % 3 == 2) {
-            right = 4;
-        }
-
-        return new MatteBorder(top, left, bottom, right, new Color(0, 120, 215));
     }
 
     private void wireUpButtons() {
@@ -176,6 +208,12 @@ public class GamePanel extends JPanel {
             }
         });
 
+        backButton.addActionListener(e -> {
+            if (actionListener != null) {
+                actionListener.onBack();
+            }
+        });
+
         solveButton.setEnabled(false);
     }
 
@@ -185,49 +223,11 @@ public class GamePanel extends JPanel {
         for (int i = 0; i < buttons.length; i++) {
             int num = i + 1;
             buttons[i].setFocusable(false);
-            buttons[i].addActionListener(e -> putNumber(num));
+            buttons[i].addActionListener(e -> {if(currentRow >=0 && currentCol >=0) updateCell(currentRow, currentCol, num, false);});
         }
 
         clearButton.setFocusable(false);
-        clearButton.addActionListener(e -> clearCell());
-    }
-
-    private void putNumber(int number) {
-        if (currentSelectedCell == null) {
-            return;
-        }
-        if (isFixed[currentRow][currentCol]) {
-            return;
-        }
-
-        int oldVal = readCellValue(currentRow, currentCol);
-        currentSelectedCell.setText(String.valueOf(number));
-        currentSelectedCell.setBackground(Color.WHITE);
-
-        checkSolveButton();
-
-        if (changeListener != null && oldVal != number) {
-            changeListener.onCellChanged(currentRow, currentCol, oldVal, number);
-        }
-    }
-
-    private void clearCell() {
-        if (currentSelectedCell == null) {
-            return;
-        }
-        if (isFixed[currentRow][currentCol]) {
-            return;
-        }
-
-        int oldVal = readCellValue(currentRow, currentCol);
-        currentSelectedCell.setText("");
-        currentSelectedCell.setBackground(Color.WHITE);
-
-        checkSolveButton();
-
-        if (changeListener != null && oldVal != 0) {
-            changeListener.onCellChanged(currentRow, currentCol, oldVal, 0);
-        }
+        clearButton.addActionListener(e -> {if(currentRow >=0 && currentCol >=0) updateCell(currentRow, currentCol, 0, false);});
     }
 
     private int readCellValue(int row, int col) {
@@ -239,12 +239,15 @@ public class GamePanel extends JPanel {
     }
 
     private void checkSolveButton() {
-        int empty = countEmptyCells();
-        if (empty == 5) {
-            solveButton.setEnabled(true);
-        } else {
-            solveButton.setEnabled(false);
+        int empty = 0;
+        for (int row = 0; row < 9; row++) {
+            for (int col = 0; col < 9; col++) {
+                if (readCellValue(row, col) == 0) {
+                    empty++;
+                }
+            }
         }
+        solveButton.setEnabled(empty <= 5);
     }
 
     public void setCellChangeListener(CellChangeListener listener) {
@@ -265,34 +268,20 @@ public class GamePanel extends JPanel {
         return board;
     }
 
-    public int countEmptyCells() {
-        int count = 0;
-        for (int row = 0; row < 9; row++) {
-            for (int col = 0; col < 9; col++) {
-                if (readCellValue(row, col) == 0) {
-                    count++;
-                }
-            }
-        }
-        return count;
-    }
-
     public void highlightCells(boolean[][] validationResult) {
         for (int row = 0; row < 9; row++) {
             for (int col = 0; col < 9; col++) {
                 if (isFixed[row][col]) {
                     continue;
                 }
-
-                JTextField cell = cells[row][col];
                 int val = readCellValue(row, col);
 
                 if (val == 0) {
-                    cell.setBackground(Color.WHITE);
+                    cells[row][col].setBackground(Color.WHITE);
                 } else if (validationResult[row][col]) {
-                    cell.setBackground(new Color(144, 238, 144));
+                    cells[row][col].setBackground(new Color(144, 238, 144));
                 } else {
-                    cell.setBackground(new Color(255, 150, 150));
+                    cells[row][col].setBackground(new Color(255, 150, 150));
                 }
             }
         }
@@ -321,13 +310,14 @@ public class GamePanel extends JPanel {
         }
     }
 
-    public void resetColors() {
-        for (int row = 0; row < 9; row++) {
-            for (int col = 0; col < 9; col++) {
-                if (!isFixed[row][col]) {
-                    cells[row][col].setBackground(Color.WHITE);
-                }
-            }
-        }
+
+    public void disableUndo(){
+        undoButton.setEnabled(false);
+    }
+    public void enableUndo(){
+        undoButton.setEnabled(true);
+    }
+    public void undoAction(int row, int col, int value){
+        updateCell(row, col, value, true);
     }
 }

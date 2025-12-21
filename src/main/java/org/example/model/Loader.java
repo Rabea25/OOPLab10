@@ -9,28 +9,30 @@ import java.util.List;
 public class Loader {
 
     //da el base directory le kol el game data el mawgooda
-    private static final String basePath = "sudoku_data/";
+    private static final String basePath = "src/main/java/org/example/storage/";
     private static final String incompletePath = basePath + "incomplete/";
 
     //files bta3t el current game session
-    private static final String currentGameFile = incompletePath + "current_game.csv";
+    //private static final String currentGameFile = incompletePath + "current_game.csv";
     private static final String logFile = incompletePath + "user_actions.log";
 
-    //initializing el folders (***lazem teb2a called fel startup)
-    public static void initializeFolders()
-    {
-        for (DifficultyEnum d : DifficultyEnum.values())
-        {
-            new File(basePath + d.name()).mkdirs();
-        }
-        new File(incompletePath).mkdirs();
-    }
+    //unnecessary
+//    public static void initializeFolders()
+//    {
+//        for (DifficultyEnum d : DifficultyEnum.values())
+//        {
+//            new File(basePath + d.name()).mkdirs();
+//        }
+//        new File(incompletePath).mkdirs();
+//    }
 
     //check law fi unfinished game
     public static boolean checkCurrentGame()
     {
-        File file = new File(currentGameFile);
-        return file.exists() && file.length() > 0;
+        File folder = new File(incompletePath);
+        if(!folder.exists()) return false;
+        File[] files = folder.listFiles((dir, name) -> name.toLowerCase().endsWith(".csv"));
+        return files != null && files.length > 0;
     }
 
     //check law fi at least one game exists per difficulty
@@ -48,9 +50,19 @@ public class Loader {
     //to delete el current game and log lama solved
     public static void deleteCurrentGame()
     {
-        new File(currentGameFile).delete();
-        new File(logFile).delete();
+        File folder = new File(incompletePath);
+        File[] files = folder.listFiles();
+        if(files != null) for(File f: files) f.delete();
     }
+    public static void deleteGameFromFolder(DifficultyEnum difficultyEnum){
+        File folder = new File(basePath + difficultyEnum.name());
+        File[] files = folder.listFiles((dir, name) -> name.endsWith(".csv"));
+        if(files != null && files.length >0){
+            files[0].delete();
+        }
+    }
+
+
 
     //law fi missing values aw short lines bahot fehom 0 (incomplete)
     public static int[][] readCSV(String path) throws IOException
@@ -109,22 +121,36 @@ public class Loader {
     }
 
     //loads random game for specific diffuclty
-    public static int[][] loadGame(DifficultyEnum level) throws IOException
+    public static Game loadGame(DifficultyEnum level) throws IOException
     {
         File folder = new File(basePath + level.name());
         File[] files = folder.listFiles(((dir, name) -> name.endsWith(".csv")));
 
         if(files == null || files.length == 0) return null; //bykhaly el solver y throw NotFoundException
 
-        return readCSV(files[0].getPath()); //hay return awel available game
+        return new Game(level, readCSV(files[0].getPath())); //hay return awel available game
+    }
+
+    public static Game loadCurrentGame() throws IOException {
+        File folder = new File(incompletePath);
+        File[] files = folder.listFiles((dir, name) -> name.toLowerCase().endsWith(".csv"));
+
+        if (files == null || files.length == 0) return null;
+
+        File file = files[0];
+        String fileName = file.getName().toLowerCase();
+        DifficultyEnum difficulty;
+        if (fileName.contains("easy")) difficulty = DifficultyEnum.easy;
+        else if (fileName.contains("medium")) difficulty = DifficultyEnum.medium;
+        else difficulty = DifficultyEnum.hard;
+
+        return new Game(difficulty, readCSV(file.getPath()));
     }
 
     //saves el generated game le its difficulty folder
     public static void saveGame(Game game)
     {
-        //baamel a unique file name alaa hasab el time stamp
-        String file = "game_" + System.currentTimeMillis() + ".csv";
-        String path = basePath + game.getDifficulty().name() + "/" + file;
+        String path = basePath + game.getDifficulty().name() + "/" + "board.csv";
 
         try
         {
@@ -136,9 +162,10 @@ public class Loader {
     }
 
     //saves el board state le incomplete folder (mafrood teb2a called by Controller kol ma ay move tt3mal)
-    public static void writeCurrentGame(DifficultyEnum d, int[][] board) throws IOException
+    public static void writeCurrentGame(Game game) throws IOException
     {
-        writeCSV(currentGameFile, board);
+        String path = incompletePath + game.getDifficulty().name().toLowerCase() + ".csv";
+        writeCSV(path, game.getBoard());
     }
 
     //ba append el user action to log
