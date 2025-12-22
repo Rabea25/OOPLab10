@@ -1,9 +1,8 @@
 package org.example.view;
 
-import org.example.controller.DifficultyEnum;
+import org.example.model.DifficultyEnum;
 import org.example.exceptions.*;
 import org.example.model.UserAction;
-import org.example.model.Game;
 
 import java.io.IOException;
 import java.util.ArrayList;

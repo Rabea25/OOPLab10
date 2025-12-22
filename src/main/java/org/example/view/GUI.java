@@ -2,12 +2,8 @@ package org.example.view;
 
 import org.example.controller.*;
 import org.example.exceptions.InvalidGame;
-import org.example.exceptions.NotFoundException;
 import org.example.exceptions.SolutionInvalidException;
-import org.example.model.Catalog;
-import org.example.model.Game;
-import org.example.model.Loader;
-import org.example.model.UserAction;
+import org.example.model.*;
 
 import javax.swing.*;
 import java.awt.*;

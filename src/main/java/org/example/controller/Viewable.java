@@ -2,8 +2,8 @@ package org.example.controller;
 
 import org.example.exceptions.*;
 import org.example.model.Catalog;
+import org.example.model.DifficultyEnum;
 import org.example.model.Game;
-import org.example.model.UserAction;
 
 import java.io.IOException;
 

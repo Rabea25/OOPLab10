@@ -1,6 +1,5 @@
 package org.example.model;
 
-import org.example.controller.DifficultyEnum;
 import java.io.*;
 import java.nio.file.*;
 import java.util.ArrayList;

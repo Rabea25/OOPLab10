@@ -1,13 +1,13 @@
 package org.example.view;
 
-import org.example.controller.DifficultyEnum;
+import org.example.model.DifficultyEnum;
 import org.example.controller.GameController;
 import org.example.controller.Viewable;
 import org.example.exceptions.InvalidGame;
 import org.example.exceptions.NotFoundException;
 import org.example.exceptions.SolutionInvalidException;
 import org.example.model.Game;
-import org.example.model.GameFactory;
+import org.example.controller.GameFactory;
 import org.example.model.Loader;
 import org.example.model.UserAction;
 

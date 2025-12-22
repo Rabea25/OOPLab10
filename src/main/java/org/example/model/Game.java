@@ -1,7 +1,5 @@
 package org.example.model;
 
-import org.example.controller.DifficultyEnum;
-
 public class Game {
     DifficultyEnum difficulty;
     int[][] board;

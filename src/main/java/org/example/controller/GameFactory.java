@@ -1,7 +1,9 @@
-package org.example.model;
+package org.example.controller;
 
-import org.example.controller.DifficultyEnum;
 import org.example.exceptions.NotFoundException;
+import org.example.model.DifficultyEnum;
+import org.example.model.Game;
+import org.example.model.Loader;
 
 import java.io.IOException;
 
