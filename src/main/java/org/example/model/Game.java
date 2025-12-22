@@ -7,7 +7,7 @@ public class Game {
     int[][] board;
     public Game(DifficultyEnum difficulty, int[][] board){
         this.difficulty = difficulty;
-        this.board = board.clone();
+        this.board = board;
     }
 
     public int[][] getBoard(){

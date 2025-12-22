@@ -3,10 +3,7 @@ package org.example.controller;
 import org.example.exceptions.InvalidGame;
 import org.example.exceptions.NotFoundException;
 import org.example.exceptions.SolutionInvalidException;
-import org.example.model.Catalog;
-import org.example.model.Game;
-import org.example.model.Loader;
-import org.example.model.UserAction;
+import org.example.model.*;
 
 import java.io.IOException;
 import java.util.List;
@@ -82,9 +79,8 @@ public class GameController implements Viewable {
                 }
             }
         }
-
-        if (!faults.isEmpty()) return String.join(",", faults) + ",invalid";
-        else if (incomplete > 0) return String.join(",", faults) + ",incomplete";
+        if (incomplete > 0) return String.join(",", faults) + ",incomplete";
+        else if (!faults.isEmpty()) return String.join(",", faults) + ",invalid";
         else return "valid";
     }
 
@@ -96,20 +92,11 @@ public class GameController implements Viewable {
 
     @Override
     public Game getGame(DifficultyEnum d) throws NotFoundException {
-        Game b = null;
-        try {
-            b = Loader.loadGame(d);
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-        if (b == null) {
-            throw new NotFoundException();
-        }
-        return b;
+        return GameFactory.getDifficultyGame(d);
     }
 
     @Override
-    public void logUserAction(UserAction user) throws IOException {
+    public void logUserAction(String user) throws IOException {
         Loader.writeUserAction(user);
     }
 

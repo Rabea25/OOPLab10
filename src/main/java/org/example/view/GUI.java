@@ -16,21 +16,21 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 
-public class GUI extends JFrame implements Controllable{
+public class GUI extends JFrame{
 
     private GameController gc;
+    private final Controllable adapter;
     private JPanel root;
     private JPanel contentPanel;
     private JButton continueButton;
     private JPanel continuePanel;
-    private boolean hasUnfinished;
-    private boolean hasEasyMediumHard;
+
     private int[][] currentGame;
     DifficultyEnum currentDifficulty;
     ArrayList<UserAction> actionLog = new ArrayList<>();
 
     public GUI(){
-
+        this.adapter = new ControllerAdapter();
         continueButton.addActionListener(e -> {
             setCurrentGame('i');
         });
@@ -46,10 +46,9 @@ public class GUI extends JFrame implements Controllable{
     }
 
     public void refresh(){
-        gc = new GameController();
-        boolean[] tmp = getCatalog();
-        hasUnfinished=tmp[0];
-        hasEasyMediumHard = tmp[1];
+        boolean[] tmp = adapter.getCatalog();
+        boolean hasUnfinished = tmp[0];
+        boolean hasEasyMediumHard = tmp[1];
 
         continuePanel.setVisible(hasUnfinished);
 
@@ -61,71 +60,7 @@ public class GUI extends JFrame implements Controllable{
         }
     }
 
-    @Override
-    public boolean[] getCatalog() {
-        return gc.getCatalog().checkGames();
-    }
-
-    @Override
-    public int[][] getGame(char level) throws NotFoundException {
-        if(level == 'e') return gc.getGame(DifficultyEnum.easy).getBoard();
-        else if(level == 'm') return gc.getGame(DifficultyEnum.medium).getBoard();
-        return gc.getGame(DifficultyEnum.hard).getBoard();
-    }
-
-
-    @Override
-    public void driveGames(String sourcePath) throws SolutionInvalidException {
-
-        int[][] source = null;
-        try {
-            source = Loader.readCSV(sourcePath);
-        } catch (IOException _) {
-            JOptionPane.showMessageDialog(this, "Error reading the source file.", "Error", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        Game sourceGame = new Game(DifficultyEnum.hard, source);
-        gc.driveGames(sourceGame);
-        refresh();
-    }
-
-    @Override
-    public boolean[][] verifyGame(int[][] game) {
-        boolean[][] check = new boolean[9][9];
-        for(int i=0; i<9; i++) for(int j=0; j<9; j++) check[i][j] = true;
-
-        String result = gc.verifyGame(new Game(currentDifficulty, game));
-        if(result.equals("valid")) return check;
-        String[] cells = result.split(",");
-        for(int i=0; i<cells.length - 1; i+=3){
-            int r = Integer.parseInt(cells[i]);
-            int c = Integer.parseInt(cells[i+1]);
-            int status = Integer.parseInt(cells[i+2]);
-            check[r][c] = false;
-        }
-        return check;
-    }
-
-    @Override
-    public int[][] solveGame(int[][] game) throws InvalidGame {
-        int[] sol = gc.solveGame(new Game(currentDifficulty, game));
-        int[][] e = new int[sol.length/3][3];
-        for(int i=0; i<sol.length; i+=3){
-            e[i/3][0] = sol[i];
-            e[i/3][1] = sol[i+1];
-            e[i/3][2] = sol[i+2];
-        }
-        return e;
-    }
-
-    @Override
-    public void logUserAction(UserAction userAction) throws IOException {
-        actionLog.add(userAction);
-        gc.logUserAction(userAction);
-    }
-
-
-    public void setSelectPanel(){
+    private void setSelectPanel(){
         JPanel selectPanel = new JPanel();
         selectPanel.setLayout(new GridLayout(4, 1, 10, 10));
         selectPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
@@ -151,7 +86,7 @@ public class GUI extends JFrame implements Controllable{
         contentPanel.repaint();
         this.pack();
     }
-    public void setSolutionPanel(){
+    private void setSolutionPanel(){
         JPanel solutionPanel = new JPanel();
         solutionPanel.setLayout(new GridLayout(2, 1, 10, 10));
         solutionPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
@@ -169,11 +104,13 @@ public class GUI extends JFrame implements Controllable{
             int result = fileChooser.showOpenDialog(this);
             if(result == JFileChooser.APPROVE_OPTION){
                 try{
-                    driveGames(fileChooser.getSelectedFile().getAbsolutePath());
+                    adapter.driveGames(fileChooser.getSelectedFile().getAbsolutePath());
+                    refresh();
                 }
                 catch(SolutionInvalidException ex){
                     JOptionPane.showMessageDialog(this, "The selected source solution is invalid or incomplete.", "Error", JOptionPane.ERROR_MESSAGE);
                 }
+
             }
 
         });
@@ -188,30 +125,31 @@ public class GUI extends JFrame implements Controllable{
         this.pack();
     }
 
-    public void setCurrentGame(char level){
+    private void setCurrentGame(char level){
         continuePanel.setVisible(false);
+        System.out.println("Setting current game with level: " + level);
         try {
             if(level != 'i'){
-                Loader.deleteCurrentGame();
-                currentGame = getGame(level);
+                adapter.deleteCurrentGame(false);
+                currentGame = adapter.getGame(level);
                 currentDifficulty = (level == 'e') ? DifficultyEnum.easy : (level == 'm') ? DifficultyEnum.medium : DifficultyEnum.hard;
                 actionLog.clear();
             }
             else{
                 try{
-                    currentGame = Loader.loadCurrentGame().getBoard();
-                    currentDifficulty = Loader.loadCurrentGame().getDifficulty();
+                    currentGame = adapter.loadCurrentGame();
+                    currentDifficulty = adapter.loadCurrentGameDifficulty();
                 } catch (IOException e) {
                     JOptionPane.showMessageDialog(this, "Error loading the unfinished game.", "Error", JOptionPane.ERROR_MESSAGE);
-                    Loader.deleteCurrentGame();
+                    adapter.deleteCurrentGame(false);
                     return;
                 }
-
             }
-            actionLog = Loader.loadUserActions();
+            actionLog = adapter.getUserActions();
         }
-        catch(Exception _){
-            return;
+        catch(Exception e){
+            throw new RuntimeException(e);
+            //return;
         }
         Set<String> editedCells = new HashSet<>();
         for (UserAction action : actionLog) {
@@ -226,7 +164,7 @@ public class GUI extends JFrame implements Controllable{
             @Override
             public void onVerify() {
                 int[][] currentBoard = gamePanel.getCurrentBoard();
-                boolean[][] results = verifyGame(currentBoard);
+                boolean[][] results = adapter.verifyGame(currentBoard);
                 gamePanel.highlightCells(results);
 
                 boolean won = true;
@@ -242,8 +180,11 @@ public class GUI extends JFrame implements Controllable{
 
                 if(won){
                     JOptionPane.showMessageDialog(GUI.this, "Congrats! You have completed the puzzle successfully!", "Success", JOptionPane.INFORMATION_MESSAGE);
-                    Loader.deleteCurrentGame();
-                    Loader.deleteGameFromFolder(currentDifficulty);
+                    try {
+                        adapter.deleteCurrentGame(true);
+                    } catch (IOException _) {
+
+                    }
                     refresh();
                 }
             }
@@ -252,10 +193,14 @@ public class GUI extends JFrame implements Controllable{
             public void onSolve() {
                 currentGame = gamePanel.getCurrentBoard();
                 try{
-                    int[][] sol = solveGame(currentGame);
+                    int[][] sol = adapter.solveGame(currentGame);
                     gamePanel.applySolution(sol);
                     JOptionPane.showMessageDialog(GUI.this, "The puzzle has been solved! Press back to leave.", "Solved", JOptionPane.INFORMATION_MESSAGE);
-                    Loader.deleteCurrentGame();
+                    try {
+                        adapter.deleteCurrentGame(true);
+                    } catch (IOException e) {
+                        throw new RuntimeException(e);
+                    }
                 } catch (InvalidGame e){
                     JOptionPane.showMessageDialog(GUI.this, "The current game state is invalid and cannot be solved.", "Error", JOptionPane.ERROR_MESSAGE);
                 }
@@ -268,10 +213,9 @@ public class GUI extends JFrame implements Controllable{
                     UserAction lastAction = actionLog.removeLast();
                     System.out.println("Undoing action at (" + lastAction.x() + ", " + lastAction.y() + ") from " + lastAction.val() + " to " + lastAction.prev());
                     gamePanel.undoAction(lastAction.x(), lastAction.y(), lastAction.prev());
-                    Loader.undoAction();
+                    adapter.undoLastAction();
                     currentGame = gamePanel.getCurrentBoard();
-                    Loader.writeCurrentGame(new Game(currentDifficulty, currentGame));
-
+                    adapter.saveCurrentGame(currentDifficulty, currentGame);
                     if(actionLog.isEmpty()) gamePanel.disableUndo();
                 } catch (IOException e) {
                     throw new RuntimeException(e);
@@ -286,9 +230,11 @@ public class GUI extends JFrame implements Controllable{
 
         gamePanel.setCellChangeListener((row, col, newVal, prevVal) -> {
             try{
-                logUserAction(new UserAction(row, col, newVal, prevVal));
+                UserAction action = new UserAction(row, col, newVal, prevVal);
+                actionLog.add(action);
+                adapter.logUserAction(action);
                 currentGame = gamePanel.getCurrentBoard();
-                Loader.writeCurrentGame(new Game(currentDifficulty, currentGame));
+                adapter.saveCurrentGame(currentDifficulty, currentGame);
                 gamePanel.enableUndo();
             } catch (IOException e) {
                 throw new RuntimeException(e);

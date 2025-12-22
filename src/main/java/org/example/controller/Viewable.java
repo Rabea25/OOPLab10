@@ -37,5 +37,5 @@ public interface Viewable {
 
     int[] solveGame(Game game) throws InvalidGame;
     // Logs the user action
-    void logUserAction(UserAction userAction) throws IOException;
+    void logUserAction(String userAction) throws IOException;
 }

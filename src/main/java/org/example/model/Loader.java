@@ -48,11 +48,19 @@ public class Loader {
     }
 
     //to delete el current game and log lama solved
-    public static void deleteCurrentGame()
+    public static void deleteCurrentGame(boolean won)
     {
         File folder = new File(incompletePath);
-        File[] files = folder.listFiles();
-        if(files != null) for(File f: files) f.delete();
+        File[] files = folder.listFiles((dir, name) -> name.toLowerCase().endsWith(".csv"));
+        if(files!=null && files.length > 0){
+            String fileName = files[0].getName().toLowerCase();
+            DifficultyEnum difficulty;
+            if (fileName.contains("easy")) difficulty = DifficultyEnum.easy;
+            else if (fileName.contains("medium")) difficulty = DifficultyEnum.medium;
+            else difficulty = DifficultyEnum.hard;
+            if(won) deleteGameFromFolder(difficulty);
+            for(File f: folder.listFiles()) f.delete();
+        }
     }
     public static void deleteGameFromFolder(DifficultyEnum difficultyEnum){
         File folder = new File(basePath + difficultyEnum.name());
@@ -169,12 +177,12 @@ public class Loader {
     }
 
     //ba append el user action to log
-    public static void writeUserAction(UserAction a) throws IOException
+    public static void writeUserAction(String a) throws IOException
     {
         //lama a3mel FileWriter(file, true) da bey enable append mode
         try(PrintWriter pw = new PrintWriter(new FileWriter(logFile, true)))
         {
-            pw.println(a.x() + "," + a.y() + "," + a.val() + "," + a.prev());
+            pw.println(a);
         }
     }
 
